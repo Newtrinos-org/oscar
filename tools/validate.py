@@ -12,7 +12,11 @@ import numpy as np
 import h5py
 
 SPEC_VERSION = "0.1"
-README_SECTIONS = ["Overview", "Contents", "Usage", "Conventions", "References", "Changelog"]
+README_SECTIONS = ["Overview", "Contents", "Usage", "Conventions", "References",
+                   "License and provenance", "Changelog"]
+PROV_ATTRS = ["prepared_by", "official", "modified"]
+SOURCE_ATTRS = ["identifier", "title", "role", "license", "rights_holder", "citation"]
+SPDX_ID = re.compile(r"^(NOASSERTION|LicenseRef-[A-Za-z0-9.\-]+|[A-Za-z0-9.\-+]+)$")
 ROOT_ATTRS = ["oscar_version", "experiment", "analysis", "title", "release_version",
               "license", "references", "created"]
 TYPES = {"axis", "array", "matrix", "table", "contour", "value", "response"}
@@ -201,9 +205,51 @@ class Validator:
                     self.err(where, f"inferred names '{n}', which is not an attribute or member")
             self.any_inferred = True
 
+    def check_provenance(self, fn, f):
+        where = f"{fn}:/provenance"
+        p = f.get("/provenance")
+        if p is None:
+            self.err(where, "missing (spec §5.1)")
+            return
+        for a in PROV_ATTRS:
+            if a not in p.attrs:
+                self.err(where, f"missing attribute '{a}'")
+        srcs = p.get("sources")
+        if srcs is None or len(srcs) == 0:
+            self.err(where, "needs at least one entry in /provenance/sources")
+            return
+        data_lic = []
+        for k, g in srcs.items():
+            w = f"{where}/sources/{k}"
+            for a in SOURCE_ATTRS:
+                if a not in g.attrs:
+                    self.err(w, f"missing attribute '{a}'")
+            role, lic = s_attr(g, "role"), s_attr(g, "license")
+            if role not in ("data", "reference"):
+                self.err(w, f"role '{role}' must be 'data' or 'reference'")
+            if lic is not None and not SPDX_ID.match(lic):
+                self.err(w, f"license '{lic}' is not an SPDX identifier")
+            if role == "data" and lic is not None:
+                data_lic.append(lic)
+        if not data_lic:
+            self.err(where, "no source with role 'data'")
+            return
+        root = s_attr(f, "license")
+        if any(l == "NOASSERTION" or l.startswith("LicenseRef-") for l in data_lic):
+            expected = {"NOASSERTION"}
+        else:
+            expected = {" AND ".join(dict.fromkeys(data_lic))}
+        got = " AND ".join(dict.fromkeys(x.strip() for x in (root or "").split(" AND ")))
+        if got not in expected and set(got.split(" AND ")) != set(next(iter(expected)).split(" AND ")):
+            self.err(f"{fn}:/", f"license '{root}' inconsistent with data sources; expected '{next(iter(expected))}'")
+        self.source_ids = set(srcs.keys())
+
     def check_common(self, where, g):
         if "description" not in g.attrs:
             self.err(where, "missing 'description'")
+        ref = g.attrs.get("source_ref")
+        if ref is not None and s(ref) not in getattr(self, "source_ids", set()):
+            self.err(where, f"source_ref '{s(ref)}' not in /provenance/sources")
         o = g.attrs.get("origin")
         if o is not None and s(o) not in ORIGINS:
             self.err(where, f"origin '{s(o)}' not in {sorted(ORIGINS)}")
@@ -552,6 +598,7 @@ class Validator:
                 getattr(self, f"check_{t}")(*((where, obj) if t == "axis" else (fn, where, obj)))
 
             self.check_metadata_text(f"{fn}:/", f)
+            self.check_provenance(fn, f)
             f.visititems(visit)
             self.counts = counts
         if getattr(self, "any_inferred", False) and "Known issues" not in getattr(self, "readme_heads", set()):

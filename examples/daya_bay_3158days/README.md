@@ -80,6 +80,29 @@ All objects are in `dayabay_3158days.h5`, produced by the converter in [`convert
   arXiv:1607.05378 — source of the correlation matrix.
 - Newtrinos.jl implementation based on these supplementary files (before Newtrinos.jl switched to the full Daya Bay data release).
 
+## License and provenance
+
+Prepared by the OSCAR reference converters (`converters/convert_dayabay.py`).
+This is **not** an official Daya Bay release. Sources (`/provenance/sources`):
+
+| Source | Role | Licence | Rights holder |
+|---|---|---|---|
+| arXiv:2211.14988, ancillary files | data | arXiv non-exclusive distribution licence 1.0 | Daya Bay Collaboration |
+| arXiv:1607.05378, correlation matrix | data | not stated | Daya Bay Collaboration |
+| PRL 130, 161802 (2023), doi:10.1103/PhysRevLett.130.161802 | reference (best fit, detector constants) | CC BY 4.0 | Daya Bay Collaboration |
+
+The arXiv licence grants no redistribution rights to third parties, and the
+correlation matrix states no licence. The licence of this release is
+therefore `NOASSERTION`.
+
+When using these data, cite F. P. An et al. (Daya Bay), Phys. Rev. Lett. 130,
+161802 (2023) and Chin. Phys. C 41, 013002 (2017).
+
+**Modifications** with respect to the sources:
+- converted from text files to OSCAR HDF5;
+- spectra regrouped into arrays over hall, period and energy;
+- best-fit point and detector constants added from the paper.
+
 ## Changelog
 
 - 0.1-example (2026-12-03): first conversion to OSCAR 0.1.

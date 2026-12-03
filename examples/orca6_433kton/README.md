@@ -86,16 +86,42 @@ All objects are in `orca6_433kton.h5`, produced by the converter in [`converters
   - θ₂₃ is in degrees in both files.
 - **Inconsistent bin centres.** The `TAxis` objects give arithmetic centres,
   while the `*_bin_center` columns use geometric centres. Only edges are kept.
-- **Unresolvable DOI.** The source DOI (`x_source_doi` on the root group)
-  uses the DataCite test prefix 10.5072 and does not resolve.
+- **Unresolvable DOI.** The KM3NeT open-data portal registers this data
+  set under `doi:10.5072/FK2/Y0UXVW`, which uses the DataCite test prefix and
+  does not resolve. `/provenance` therefore records the portal URL.
 
 ## References
 
 - KM3NeT Collaboration, *Measurement of neutrino oscillation parameters with
   the first six detection units of KM3NeT/ORCA*, JHEP 10 (2024) 206,
   arXiv:2408.07015.
-- KM3NeT open data portal: https://opendata.km3net.de
+- KM3NeT Collaboration, *Oscillation Analysis ORCA433kt-y / ORCA 6*, KM3NeT
+  open data portal,
+  https://opendata.km3net.de/dataset.xhtml?persistentId=doi:10.5072/FK2/Y0UXVW
 - Newtrinos.jl implementation: `src/experiments/km3net/orca6_433kton/`.
+
+## License and provenance
+
+Prepared by the OSCAR reference converters (`converters/convert_orca6.py`).
+This is **not** an official KM3NeT release. Licence: **CC BY 4.0**, as for
+the source. Sources (`/provenance/sources`):
+
+| Source | Role | Licence | Rights holder |
+|---|---|---|---|
+| KM3NeT open data, *Oscillation Analysis ORCA433kt-y / ORCA 6*, file v0.5 | data | CC BY 4.0 | KM3NeT Collaboration |
+| JHEP 10 (2024) 206, doi:10.1007/JHEP10(2024)206 | reference (analysis masks, exposure) | CC BY 4.0 | KM3NeT Collaboration |
+
+As requested by KM3NeT, cite KM3NeT Collaboration, JHEP 10 (2024) 206,
+arXiv:2408.07015.
+
+**Modifications** with respect to the source:
+- converted from ROOT/CSV to OSCAR HDF5;
+- bin indices changed from 1-based to 0-based;
+- redundant bin-centre columns dropped;
+- CC and NC entries regrouped onto one channel axis;
+- analysis masks and best-fit values added;
+- the two χ² files brought to a common grid layout (missing IO points stored
+  as NaN).
 
 ## Changelog
 

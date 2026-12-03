@@ -24,6 +24,27 @@ def set_attrs(obj, **kw):
             obj.attrs[k] = v
 
 
+
+def write_provenance(f, sources, modified=1):
+    """Spec §5.1: /provenance with one entry per source, then link objects via source_ref."""
+    p = f.create_group("/provenance")
+    set_attrs(p, prepared_by="OSCAR reference converters (Newtrinos-org)", official=0, modified=modified,
+              converter="converters/" + os.path.basename(__file__),
+              converter_url="https://github.com/Newtrinos-org/oscar",
+              converted=datetime.date.today().isoformat())
+    for sid, attrs in sources.items():
+        set_attrs(p.create_group(f"sources/{sid}"), **{k: v for k, v in attrs.items() if k != "match"})
+
+    def link(name, obj):
+        if isinstance(obj, h5py.Group) and "oscar_type" in obj.attrs and "source" in obj.attrs:
+            src = obj.attrs["source"]
+            src = src.decode() if isinstance(src, bytes) else src
+            for sid, attrs in sources.items():
+                if any(m in src for m in attrs["match"]):
+                    set_attrs(obj, source_ref=sid)
+                    break
+    f.visititems(link)
+
 def axis(f, path, kind, variable, description, data=None, unit=None, labels=None, codes=None,
          members=None, **kw):
     g = f.create_group(path)
@@ -128,7 +149,7 @@ def main(src, out):
     assert np.allclose(th_no, th_io)
     n_missing_io = int(np.isnan(chi_io).sum())
 
-    src_rel = "KM3NeT open data, ORCA6_433kton_v_0_5.root (doi:10.5072/FK2/Y0UXVW)"
+    src_rel = "KM3NeT open data, ORCA6_433kton_v_0_5.root"
     W_UNIT = "m2 s sr GeV"
     W_INCLUDES = ["exposure", "target_count", "cross_section", "efficiency", "bin_width_true", "solid_angle"]
     idx = np.column_stack([base, chan])
@@ -137,10 +158,9 @@ def main(src, out):
         set_attrs(f, oscar_version="0.1", oscar_primary=1, experiment="KM3NeT/ORCA",
                   analysis="ORCA6 atmospheric neutrino oscillations, 433 kton-years",
                   title="KM3NeT/ORCA6 433 kton-yr oscillation data and detector response",
-                  release_version="0.1-example", license="NOASSERTION",
+                  release_version="0.1-example", license="CC-BY-4.0",
                   references=["arXiv:2408.07015"],
-                  created=datetime.date.today().isoformat(),
-                  x_source_doi="doi:10.5072/FK2/Y0UXVW")
+                  created=datetime.date.today().isoformat())
 
         aEt = axis(f, "/axes/E_true", "edges", "E_true", "True neutrino energy", E_true, "GeV", scale="log")
         aCt = axis(f, "/axes/cos_zenith_true", "edges", "cos_zenith_true",
@@ -206,14 +226,25 @@ def main(src, out):
         c = g.create_group("conditions"); set_attrs(c, mass_ordering="inverted")
 
         value(f, "/best_fit/NO/theta23", best_no[0], "deg", "theta23", "Best fit, normal ordering",
-              origin="original", source="first data row of chi2_landscape_NO.csv")
+              origin="original", source="KM3NeT open data, chi2_landscape_NO.csv, first data row")
         value(f, "/best_fit/NO/dm2_31", best_no[1], "eV2", "dm2_31", "Best fit, normal ordering",
-              origin="original", source="first data row of chi2_landscape_NO.csv")
+              origin="original", source="KM3NeT open data, chi2_landscape_NO.csv, first data row")
         value(f, "/best_fit/NO/chi2", best_no[2], "1", "chi2", "Minimum chi2, normal ordering",
-              origin="original", source="first data row of chi2_landscape_NO.csv")
+              origin="original", source="KM3NeT open data, chi2_landscape_NO.csv, first data row")
         value(f, "/exposure/exposure", 433.0e3, "ton_year", "x_exposure",
               "Exposure of the high-purity neutrino sample (433 kton-years)",
               origin="original", source="arXiv:2408.07015, abstract")
+
+        write_provenance(f, {
+            "km3net_orca6": dict(identifier="https://opendata.km3net.de/dataset.xhtml?persistentId=doi:10.5072/FK2/Y0UXVW",
+                match=["KM3NeT open data"], title="Oscillation Analysis ORCA433kt-y / ORCA 6", version="file v0.5",
+                role="data", license="CC-BY-4.0", terms_url="https://creativecommons.org/licenses/by/4.0/", rights_holder="KM3NeT Collaboration",
+                citation="KM3NeT Collaboration, JHEP 10 (2024) 206, arXiv:2408.07015"),
+            "jhep_2024_206": dict(identifier="doi:10.1007/JHEP10(2024)206", match=["arXiv:2408.07015"],
+                title="Measurement of neutrino oscillation parameters with the first six detection units of KM3NeT/ORCA",
+                role="reference", license="CC-BY-4.0", terms_url="https://creativecommons.org/licenses/by/4.0/", rights_holder="KM3NeT Collaboration",
+                citation="KM3NeT Collaboration, JHEP 10 (2024) 206, arXiv:2408.07015"),
+        })
 
     print(f"wrote {out}: obs={observed.sum():.0f}, in-mask obs={observed[mask.astype(bool)].sum():.0f}, "
           f"CC nnz={cc.sum()}, NC nnz={(~cc).sum()}, IO missing={n_missing_io}")

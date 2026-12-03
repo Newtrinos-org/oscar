@@ -27,6 +27,27 @@ def set_attrs(obj, **kw):
             obj.attrs[k] = v
 
 
+
+def write_provenance(f, sources, modified=1):
+    """Spec §5.1: /provenance with one entry per source, then link objects via source_ref."""
+    p = f.create_group("/provenance")
+    set_attrs(p, prepared_by="OSCAR reference converters (Newtrinos-org)", official=0, modified=modified,
+              converter="converters/" + os.path.basename(__file__),
+              converter_url="https://github.com/Newtrinos-org/oscar",
+              converted=datetime.date.today().isoformat())
+    for sid, attrs in sources.items():
+        set_attrs(p.create_group(f"sources/{sid}"), **{k: v for k, v in attrs.items() if k != "match"})
+
+    def link(name, obj):
+        if isinstance(obj, h5py.Group) and "oscar_type" in obj.attrs and "source" in obj.attrs:
+            src = obj.attrs["source"]
+            src = src.decode() if isinstance(src, bytes) else src
+            for sid, attrs in sources.items():
+                if any(m in src for m in attrs["match"]):
+                    set_attrs(obj, source_ref=sid)
+                    break
+    f.visititems(link)
+
 def axis_edges(f, path, edges, variable, unit, description, **kw):
     g = f.create_group(path)
     set_attrs(g, oscar_type="axis", kind="edges", variable=variable, unit=unit,
@@ -161,7 +182,7 @@ def main(src, out):
                   analysis="nGd IBD oscillation analysis, 3158 days",
                   title="Daya Bay reactor antineutrino oscillation data, 3158 days (nGd)",
                   release_version="0.1-example",
-                  license="NOASSERTION",
+                  license="NOASSERTION",  # arXiv default licence on the data source, see /provenance
                   references=["arXiv:2211.14988", "arXiv:1607.05378"],
                   created=datetime.date.today().isoformat())
 
@@ -259,6 +280,22 @@ def main(src, out):
         array(f, "/detectors/baseline", L, [ax_D, ax_R], "x_baseline", "m",
               "Distance between each AD and each reactor core",
               origin="original", source="arXiv:2211.14988")
+
+        write_provenance(f, {
+            "arxiv_2211_14988": dict(identifier="arXiv:2211.14988", match=["arXiv:2211.14988, supplementary"],
+                title="Precision measurement of reactor antineutrino oscillation at kilometer-scale baselines by Daya Bay (ancillary files)",
+                role="data", license="LicenseRef-arXiv-nonexclusive-1.0", terms_url="https://arxiv.org/licenses/nonexclusive-distrib/1.0/license.html",
+                rights_holder="Daya Bay Collaboration",
+                citation="F. P. An et al. (Daya Bay), Phys. Rev. Lett. 130, 161802 (2023), arXiv:2211.14988"),
+            "arxiv_1607_05378": dict(identifier="arXiv:1607.05378", match=["arXiv:1607.05378"],
+                title="Improved measurement of the reactor antineutrino flux and spectrum at Daya Bay",
+                role="data", license="NOASSERTION", rights_holder="Daya Bay Collaboration",
+                citation="F. P. An et al. (Daya Bay), Chin. Phys. C 41, 013002 (2017), arXiv:1607.05378"),
+            "prl_130_161802": dict(identifier="doi:10.1103/PhysRevLett.130.161802", match=["arXiv:2211.14988"],
+                title="Precision measurement of reactor antineutrino oscillation at kilometer-scale baselines by Daya Bay",
+                role="reference", license="CC-BY-4.0", terms_url="https://creativecommons.org/licenses/by/4.0/", rights_holder="Daya Bay Collaboration",
+                citation="F. P. An et al. (Daya Bay), Phys. Rev. Lett. 130, 161802 (2023)"),
+        })
 
     print(f"wrote {out}; bkg component sum max dev = {max_sum_dev:.3f}; grid {grid.shape}, "
           f"grid min at s2={s2[imin[0]]}, dm={dm[imin[1]]}")

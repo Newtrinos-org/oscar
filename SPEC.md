@@ -58,6 +58,7 @@ The README MUST be Markdown and MUST contain at least these level-2 sections:
 | `## Usage` | how the objects relate to each other and how they were used in the official analysis, including the test statistic, if any, in words or formulas |
 | `## Conventions` | anything not covered by the OSCAR vocabulary |
 | `## References` | papers, theses, external code repositories |
+| `## License and provenance` | human-readable attribution of every source, its licence, and the list of modifications made in preparing this release (§5.1) |
 | `## Changelog` | release versions and their differences |
 
 The README MAY link to external code (e.g. a GitHub repository reproducing the
@@ -103,7 +104,9 @@ The following rules apply:
 4. **No fact is stored twice.** The README refers to objects by their path
    (e.g. `/response/cc`) instead of restating their values. The `## Contents`
    section is the exception: it is an index and MAY be generated from the
-   metadata. Where the two disagree, the metadata is authoritative.
+   metadata. The same holds for `## License and provenance`, which repeats
+   `/provenance` in human-readable form because licences such as CC BY
+   require attribution that humans can read. Where the two disagree, the metadata is authoritative.
 5. **Free text in metadata is limited to `description`**, one sentence without
    line breaks. Uncertain content is flagged by the `inferred` attribute
    (§6.0) and explained in the README.
@@ -139,14 +142,56 @@ The root group `/` MUST carry these attributes:
 | `analysis` | string | short analysis name |
 | `title` | string | human-readable title |
 | `release_version` | string | version of this release, e.g. `"1.0"` |
-| `license` | string | SPDX identifier, e.g. `"CC-BY-4.0"`, or `"NOASSERTION"` if not determined |
+| `license` | string | licence of this release as an SPDX expression, e.g. `"CC-BY-4.0"` or `"CC-BY-4.0 AND CC0-1.0"`, or `"NOASSERTION"`; see §5.1 |
 | `references` | string[] | DOIs or arXiv IDs of the papers, primary first |
 | `created` | string | ISO 8601 date |
 
 RECOMMENDED: `doi` (DOI of the release itself), `contact`, `oscar_primary`.
 
-The root group SHOULD contain a group `/axes` holding shared axes (§6.1) and
-MAY contain `/conditions` (release-wide conditions, §7) and `/exposure` (§8).
+The root group MUST contain the group `/provenance` (§5.1), SHOULD contain a
+group `/axes` holding shared axes (§6.1) and MAY contain `/conditions`
+(release-wide conditions, §7) and `/exposure` (§8).
+
+### 5.1 Provenance and licensing
+
+OSCAR files are often prepared from earlier releases, possibly by people
+outside the collaboration. Every file therefore records where its content
+came from, under which terms, and what was changed.
+
+The group `/provenance` carries these attributes:
+
+| Attribute | Required | Description |
+|---|---|---|
+| `prepared_by` | yes | who prepared this OSCAR release: the collaboration itself, or a third party (group or project name) |
+| `official` | yes | `1` if issued or endorsed by the collaboration, `0` otherwise |
+| `modified` | yes | `1` if content was changed beyond format conversion (re-indexing, corrections, regrouping, added objects), `0` otherwise |
+| `converter` | no | name or path of the conversion tool |
+| `converter_url` | no | where the conversion tool is available |
+| `converted` | no | ISO 8601 date of the conversion |
+
+It contains one subgroup per source, `/provenance/sources/<id>`, with `<id>` a
+short identifier (e.g. `zenodo_8401262`). Each source has:
+
+| Attribute | Required | Description |
+|---|---|---|
+| `identifier` | yes | DOI (`doi:…`), arXiv ID (`arXiv:…`) or URL of the source |
+| `title` | yes | title of the source release or publication |
+| `role` | yes | `data` (content of this release was converted from it) or `reference` (only isolated values, such as a best-fit point or an exposure, were taken from it) |
+| `license` | yes | licence of the source as SPDX identifier; `LicenseRef-arXiv-nonexclusive-1.0` for the arXiv default licence; `NOASSERTION` if none is stated |
+| `rights_holder` | yes | e.g. `"KM3NeT Collaboration"` |
+| `citation` | yes | the citation requested by the source, or a standard reference if none is requested |
+| `version` | no | version of the source, as stated by it |
+| `retrieved` | no | ISO 8601 date the source was obtained |
+| `terms_url` | no | URL of the source's licence or terms of use |
+
+**Licence of the release.** The root `license` MUST be the SPDX conjunction
+(`AND`) of the licences of all sources with `role = data`. If any of them is
+`NOASSERTION` or a `LicenseRef-`, the root `license` MUST be `NOASSERTION`. A
+release can therefore never claim more permissive terms than its sources.
+Terms of use beyond the licence (e.g. restrictions on combining samples) are
+stated in the README.
+
+Objects SHOULD point to their source with `source_ref` (§6.0).
 
 ## 6. Objects
 
@@ -178,6 +223,7 @@ and SHOULD have provenance attributes:
 |---|---|
 | `origin` | `original` (direct analysis output) · `derived` (computed from other objects/releases) · `digitized` (read off a figure) · `simulated` (Asimov, sensitivity study) |
 | `source` | where it appears in the literature, e.g. `"arXiv:2211.14988, Fig. 3"` |
+| `source_ref` | name of the entry in `/provenance/sources` it was taken from |
 
 and MAY have:
 
@@ -633,9 +679,11 @@ A release is **OSCAR-conformant** if
 4. every unit string parses per §10,
 5. every `description` is a single line and no `x_` attribute holds prose,
 6. every name listed in `inferred` exists on its object, and the README has a
-   `## Known issues` section if any `inferred` attribute is present.
+   `## Known issues` section if any `inferred` attribute is present,
+7. `/provenance` is complete, every `source_ref` resolves, and the root
+   `license` is consistent with the licences of the data sources (§5.1).
 
-A reference validator checking 2–6 is provided separately from this
+A reference validator checking 2–7 is provided separately from this
 specification; it reads data and never executes content from a release.
 
 ## Appendix A — Problems this spec addresses
@@ -668,6 +716,7 @@ Newtrinos.jl:
 | Data only in figures, had to be digitized (T2K, KamLAND, JUNO) | §6.0 `origin` (makes it visible; cannot prevent it) |
 | Machine-readable metadata re-typed by hand (COHERENT LAr YAML) | single HDF5 container with attributes |
 | Interpretations by the data preparer indistinguishable from documented facts (ORCA NC rows, weight units) | §6.0 `inferred` |
+| Licence and terms of releases unknown or scattered (none stated for several releases; arXiv default licence; a release registered under an unresolvable test DOI) | §5.1 provenance and licensing |
 | Facts a program must act on stated only in prose (exposure folded in or not; assumed mass ordering) | §3.2 rule 3, `includes`, `conditions` |
 | Responses in incompatible forms: binned matrix (ORCA, MINOS), MC events (DeepCore), per-bin summary statistics (Super-K), none (NOvA, T2K) | §6.8 `response` with `representation` |
 | Sample-dependent analysis binning listed bin by bin (Super-K 930 bins, NOvA "analysis bins") | §6.1 `bin_list` |
